@@ -1,3 +1,4 @@
+import * as fflateLib from 'fflate';
 // Read archives in bounded chunks instead of materializing the entire compressed
 // archive and its decompressed contents as ArrayBuffers at the same time.
 const KiB = 1024;
@@ -116,7 +117,7 @@ export async function readZipEntries(
   file,
   filter,
   onEntry,
-  fflate,
+  fflate = fflateLib,
   progress = () => {},
   profileName = archiveProfile()
 ) {
@@ -312,7 +313,13 @@ class UnityTarReader {
     return result;
   }
 }
-export async function readUnityPackage(file, relevant, fflate, progress = () => {}, profileName = archiveProfile()) {
+export async function readUnityPackage(
+  file,
+  relevant,
+  fflate = fflateLib,
+  progress = () => {},
+  profileName = archiveProfile()
+) {
   const profile = settings(profileName),
     reader = new UnityTarReader(relevant);
   const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
