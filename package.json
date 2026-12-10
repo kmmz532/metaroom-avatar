@@ -1,0 +1,28 @@
+{
+  "name": "@metaroom/avatar",
+  "version": "0.1.0",
+  "description": "three.js のシーンにアバター（VRM・PMX・FBX・GLB・ZIP・unitypackage）を読み込むための部品",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "files": [
+    "src"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kmmz532/metaroom-avatar.git"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint": "biome lint .",
+    "format": "biome format --write ."
+  },
+  "peerDependencies": {
+    "three": "^0.168.0",
+    "@pixiv/three-vrm": "^3.1.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
+  }
+}
