@@ -15,6 +15,8 @@ three.js のシーンにアバターを読み込むための部品。[metaroom](
 | `avatar-textures.js` | テクスチャの縮小・キャッシュと Blob URL の管理 |
 | `avatar-convert.js` | 材質の置き換え、表示を切り替えられるパーツの収集、大きさの正規化、標準アバター |
 | `avatar-mesh.js` | 眉の重ね描き用ジオメトリ、Unity のシェイプキー既定値の読み取り、不要なシェイプキーの削除 |
+| `avatar-share.js` | アバターを共有用の GLB に書き出す（画質の変換を含む）、暗号化と復号、受け取ったモデルの使い回し（`AvatarPool`） |
+| `avatar-remote.js` | 受け取ったアバターを表示できる形に整える（ボーン、着せ替えパーツ、衣装の切り替え候補）、衣装テクスチャの切り替え |
 | `avatar-context.js` | ログとトーストの出力先（利用する側が設定する） |
 | `vendor/FBXLoader.js` | three.js の FBXLoader を改変したもの |
 
