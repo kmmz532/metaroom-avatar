@@ -27,3 +27,7 @@ import { setupNaturalPoseAndBones } from '@metaroom/avatar/avatar-bones.js';
 npm install
 npm test
 ```
+
+## ライセンス
+
+MIT License。`src/vendor/FBXLoader.js` は three.js（MIT License）を改変したもので、three.js のライセンスは `src/vendor/LICENSE-three.js.txt` にある。
