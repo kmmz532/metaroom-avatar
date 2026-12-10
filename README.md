@@ -13,6 +13,7 @@ three.js のシーンにアバターを読み込むための部品。[metaroom](
 | `avatar-expression-state.js` | 読み込んだモデルの表情の一覧と、表情・顔追跡の入力 |
 | `avatar-shared-rig.js` | マルチプレイで送るアバターに、ボーンと表情の情報を書き込む |
 | `avatar-textures.js` | テクスチャの縮小・キャッシュと Blob URL の管理 |
+| `avatar-convert.js` | 材質の置き換え、表示を切り替えられるパーツの収集、大きさの正規化、標準アバター |
 | `avatar-mesh.js` | 眉の重ね描き用ジオメトリ、Unity のシェイプキー既定値の読み取り、不要なシェイプキーの削除 |
 | `avatar-context.js` | ログとトーストの出力先（利用する側が設定する） |
 | `vendor/FBXLoader.js` | three.js の FBXLoader を改変したもの |
