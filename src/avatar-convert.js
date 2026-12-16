@@ -5,6 +5,7 @@ import { avatarContext } from './avatar-context.js';
 import { NON_ALBEDO_TEX_RE, findMatInfo, findMatInfoLoose, nameTokens, texStem } from './avatar-material-match.js';
 import { buildSymmetricBrowGeometry } from './avatar-mesh.js';
 import { materialsOf } from './avatar-textures.js';
+import { prefabMaterialGuids } from './avatar-unity.js';
 
 const debugLog = (...args) => avatarContext.debugLog(...args);
 
@@ -234,6 +235,7 @@ function createAvatarMaterial(oldMat, tex, matInfo, renderMode) {
     // 切り抜きの縁のギザギザを、アンチエイリアスで滑らかにする
     alphaToCoverage: renderMode === 'cutout',
     transparent: renderMode === 'transparent',
+    opacity: renderMode === 'transparent' ? (matInfo?.opacity ?? 1) : 1,
     depthWrite: renderMode !== 'transparent'
   });
   mat.name = oldMat.name;
@@ -291,7 +293,7 @@ function registerClothVariants(mat, texName, mName, meshNameLower, ctx) {
 }
 
 // 1つの材質を、アバター表示用の材質へ置き換える
-function convertAvatarMaterial(obj, oldMat, ctx) {
+function convertAvatarMaterial(obj, oldMat, ctx, matGuid) {
   if (!oldMat) return oldMat;
   const mName = (oldMat.name || '').toLowerCase();
   const meshNameLower = (obj.name || '').toLowerCase();
@@ -301,8 +303,10 @@ function convertAvatarMaterial(obj, oldMat, ctx) {
     oldMat.visible = false;
     return oldMat;
   }
-  // Unity の .mat があればそれを正とし、なければモデル内のテクスチャ参照を使う
-  const matInfo = findMatInfo(ctx.unityMatTexGuidMap, mName);
+  // Unity の .mat があればそれを正とし、なければモデル内のテクスチャ参照を使う。
+  // プレハブでの割り当てが分かれば、名前の照合より優先する
+  const assigned = matGuid && [...ctx.unityMatTexGuidMap.values()].find((v) => v.matGuid === matGuid);
+  const matInfo = assigned || findMatInfo(ctx.unityMatTexGuidMap, mName);
   // VRM でもモデル内参照の色空間と異方性フィルタを設定するため、先に画像を決める
   const tex = resolveMaterialTexture(oldMat, mName, meshNameLower, matInfo, ctx);
   if (ctx.vrmInstance) {
@@ -351,7 +355,7 @@ function createBrowOverlay(obj) {
 }
 
 // 輪郭線メッシュ非表示＆頂点カラー除去（VRM 以外）＆マテリアル自動紐づけ。
-// ctx: { imageEntries, unityMatTexGuidMap, vrmInstance, texturePool, textures, anisotropy, debug, clothTargets }
+// ctx: { imageEntries, unityMatTexGuidMap, meshMaterials, vrmInstance, texturePool, textures, anisotropy, debug, clothTargets }
 // clothTargets には、衣装テクスチャを切り替えられる材質を追加する。
 // 眉の重ね描きは、走査中に子を追加すると traverse が追加分も辿るため、追加せずに一覧で返す
 export function prepareAvatarMeshes(model, ctx) {
@@ -366,9 +370,10 @@ export function prepareAvatarMeshes(model, ctx) {
     }
     // VRM は元の材質をそのまま使う。頂点カラーで塗る材質から色を消すと真っ黒になるため残す
     if (!ctx.vrmInstance) obj.geometry?.deleteAttribute('color');
+    const matGuids = prefabMaterialGuids(obj, ctx.meshMaterials);
     obj.material = Array.isArray(obj.material)
-      ? obj.material.map((m) => convertAvatarMaterial(obj, m, ctx))
-      : convertAvatarMaterial(obj, obj.material, ctx);
+      ? obj.material.map((m, i) => convertAvatarMaterial(obj, m, ctx, matGuids.get(i)))
+      : convertAvatarMaterial(obj, obj.material, ctx, matGuids.get(0));
     const overlay = createBrowOverlay(obj);
     if (overlay) browQueue.push({ source: obj, overlay });
   });

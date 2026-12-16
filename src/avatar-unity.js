@@ -46,6 +46,9 @@ export function xxHash64(text) {
 export const unityGameObjectId = (path) =>
   String(xxHash64(`Type:GameObject->//RootNode/root${path ? `/${path}` : ''}0`));
 
+// モデル内のメッシュの fileID
+export const unityMeshId = (name) => String(xxHash64(`Type:Mesh->${name}0`));
+
 // YAML の値。日本語などは "マ" の形で書かれる
 function yamlString(text) {
   const value = text.trim();
@@ -57,10 +60,12 @@ function yamlString(text) {
   return value.replace(/^'(.*)'$/, '$1');
 }
 
-// 戻り値: { materials: Map(モデル内の材質名（小文字） → .mat の GUID), inactive: 非表示の GameObject の fileID の Set }
+// 戻り値: { materials: Map(モデル内の材質名（小文字） → .mat の GUID), inactive: 非表示の GameObject の fileID の Set,
+//   meshMaterials: Map(メッシュの fileID → スロット順の .mat の GUID の配列) }
 export async function readUnityModelSettings(fileEntries, target) {
   const materials = new Map();
   const inactive = new Set();
+  const meshMaterials = new Map();
   const metaName = `${target.name}.meta`.toLowerCase();
   const metaEntry =
     fileEntries.find((f) => f.path === `${target.path}.meta`) ??
@@ -88,9 +93,30 @@ export async function readUnityModelSettings(fileEntries, target) {
       if (m[3] === '0') inactive.add(m[1]);
       else inactive.delete(m[1]);
     }
+    // モデルから切り離したプレハブでは、材質がレンダラーに直接書かれる
+    for (const block of best.split(/^(?=--- !u!)/m)) {
+      if (!block.startsWith('--- !u!137 ')) continue;
+      const mesh = block.match(/m_Mesh:\s*\{fileID:\s*(-?\d+),\s*guid:\s*([a-f0-9]{32})/);
+      const list = block.match(/m_Materials:[ \t]*\r?\n((?:[ \t]*-[ \t]*\{[^}]*\}[ \t]*\r?\n)+)/);
+      if (!mesh || mesh[2] !== guid || !list) continue;
+      meshMaterials.set(
+        mesh[1],
+        [...list[1].matchAll(/\{([^}]*)\}/g)].map((m) => (m[1].match(/guid:\s*([a-f0-9]{32})/) || [])[1] ?? '')
+      );
+    }
   }
-  debugLog('unityModel', { materials: materials.size, inactive: inactive.size });
-  return { materials, inactive };
+  debugLog('unityModel', { materials: materials.size, inactive: inactive.size, meshes: meshMaterials.size });
+  return { materials, inactive, meshMaterials };
+}
+
+// プレハブでメッシュに割り当てられた .mat の GUID を、材質番号をキーとする Map で返す。
+// Unity のスロットは、面の並びで材質が最初に現れた順になる
+export function prefabMaterialGuids(mesh, meshMaterials) {
+  const guids = meshMaterials?.get(unityMeshId(mesh.userData.originalName ?? mesh.name));
+  if (!guids) return new Map();
+  const groups = mesh.geometry.groups;
+  const slots = Array.isArray(mesh.material) && groups.length ? new Set(groups.map((g) => g.materialIndex)) : [0];
+  return new Map([...slots].map((materialIndex, slot) => [materialIndex, guids[slot]]));
 }
 
 // Unity で非表示にされているオブジェクトを隠す
