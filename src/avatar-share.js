@@ -33,6 +33,30 @@ async function variantDataUrl(url, maxSize) {
     bitmap.close();
   }
 }
+// モデルを複製する。材質とジオメトリは元のモデルと共有する
+function cloneModel(source) {
+  // Object3D.clone serializes userData, so omit runtime VRM references while cloning.
+  const metadata = new Map();
+  let model;
+  try {
+    source.traverse((o) => {
+      metadata.set(o, o.userData);
+      o.userData = {};
+    });
+    model = clone(source);
+  } finally {
+    for (const [o, data] of metadata) o.userData = data;
+  }
+  // three-vrm の当たり判定は複製すると形状を失い、行列の更新で例外になるため、元の形状を渡す
+  const nodes = [];
+  model.traverse((o) => nodes.push(o));
+  let index = 0;
+  source.traverse((o) => {
+    const node = nodes[index++];
+    if (o.shape && !node.shape) node.shape = o.shape;
+  });
+  return model;
+}
 // アバターを共有用の GLB に書き出す。表示中のアバターの情報は scene で渡す
 // scene: { annotate(source, target)（VRM の情報の書き込み）, partTargets()（着せ替えパーツ）, clothTargets()（衣装の切り替え候補） }
 export async function encodeAvatar(root, quality = 'original', onProgress = () => {}, limits = null, scene = {}) {
@@ -44,25 +68,15 @@ export async function encodeAvatar(root, quality = 'original', onProgress = () =
     materials = new Map(),
     sourceMaterials = new Map(),
     renderOrders = new Map();
-  // Object3D.clone serializes userData, so omit runtime VRM references while cloning.
-  const metadata = new Map();
-  let model;
+  const model = cloneModel(root);
   try {
-    root.traverse((o) => {
-      metadata.set(o, o.userData);
-      o.userData = {};
-    });
-    model = clone(root);
-  } finally {
-    for (const [o, data] of metadata) o.userData = data;
-  }
-  try {
-    annotate(root, model);
-    // 着せ替えパーツは、隠している物も含めてすべて書き出し、番号を付ける。表示状態は状態の送信で同期する
+    // annotate は VRM の補助の骨を取り除くため、元の物との対応は先に記録する
     const sourceNodes = [];
     const modelNodes = [];
     root.traverse((o) => sourceNodes.push(o));
     model.traverse((o) => modelNodes.push(o));
+    annotate(root, model);
+    // 着せ替えパーツは、隠している物も含めてすべて書き出し、番号を付ける。表示状態は状態の送信で同期する
     if (sourceNodes.length === modelNodes.length) {
       partTargets().forEach((target, index) => {
         const node = modelNodes[sourceNodes.indexOf(target)];
@@ -374,17 +388,7 @@ export class AvatarPool {
 
 // Borrow local render resources; only the cloned skeleton belongs to the remote instance.
 export function borrowLocalAvatar(source, annotate = () => {}) {
-  const metadata = new Map();
-  let root;
-  try {
-    source.traverse((o) => {
-      metadata.set(o, o.userData);
-      o.userData = {};
-    });
-    root = clone(source);
-  } finally {
-    for (const [o, data] of metadata) o.userData = data;
-  }
+  const root = cloneModel(source);
   annotate(source, root);
   root.visible = true;
   let released = false;

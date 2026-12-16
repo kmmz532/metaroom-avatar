@@ -42,7 +42,7 @@ function setup(settings = { stiffness: 1.2, dragForce: 0.2, gravityPower: 0.3 })
   };
   const rest = offset();
   run(120);
-  return { scene, run };
+  return { scene, run, manager };
 }
 
 test('髪は、歩く動きで揺れ、止まると元に戻る', () => {
@@ -77,4 +77,13 @@ test('ばねの弱い髪でも、走る・振り向く動きで折れ曲がら�
     scene.rotation.y += 3 * dt;
   });
   assert.ok(moved < 0.05, `${moved}`);
+});
+
+test('移動した先で揺れを初期化しても、髪は跳ね上がらない', () => {
+  const { scene, run, manager } = setup();
+  scene.position.set(6, 0, -9);
+  scene.rotation.y = 2;
+  manager.reset();
+  const jump = run(60);
+  assert.ok(jump < 0.01, `${jump}`);
 });

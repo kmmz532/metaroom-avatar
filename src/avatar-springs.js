@@ -53,7 +53,9 @@ function createHairAnchor(head, speed) {
     lastPosition.copy(position);
     lastRotation.copy(rotation);
   };
-  return { anchor, follow };
+  // 髪の揺れを初期化するときに、頭の今の位置から追い直す
+  const sync = () => head.matrixWorld.decompose(lastPosition, lastRotation, scale);
+  return { anchor, follow, sync };
 }
 
 // manager: VRMSpringBoneManager、root: 揺れものを含むモデル、heads: 髪の骨 → 頭（1つのモデルに1つ）の Map
@@ -76,6 +78,13 @@ export function stabilizeSprings(manager, root, heads = new Map()) {
     root.updateWorldMatrix(true, true);
     for (const { follow } of anchors.values()) follow(dt);
     update(dt);
+  };
+  const reset = manager.reset.bind(manager);
+  manager.reset = () => {
+    // 基準を追い直さないと、次の更新で移動した分がまとめて髪に伝わり、跳ね上がる
+    root.updateWorldMatrix(true, true);
+    for (const { sync } of anchors.values()) sync();
+    reset();
   };
   manager.reset();
 }
