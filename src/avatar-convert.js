@@ -350,7 +350,7 @@ function createBrowOverlay(obj) {
   return overlay;
 }
 
-// 輪郭線メッシュ非表示＆頂点カラー除去＆マテリアル自動紐づけ。
+// 輪郭線メッシュ非表示＆頂点カラー除去（VRM 以外）＆マテリアル自動紐づけ。
 // ctx: { imageEntries, unityMatTexGuidMap, vrmInstance, texturePool, textures, anisotropy, debug, clothTargets }
 // clothTargets には、衣装テクスチャを切り替えられる材質を追加する。
 // 眉の重ね描きは、走査中に子を追加すると traverse が追加分も辿るため、追加せずに一覧で返す
@@ -364,9 +364,8 @@ export function prepareAvatarMeshes(model, ctx) {
       obj.visible = false;
       return;
     }
-    if (obj.geometry && obj.geometry.attributes && obj.geometry.attributes.color) {
-      obj.geometry.deleteAttribute('color');
-    }
+    // VRM は元の材質をそのまま使う。頂点カラーで塗る材質から色を消すと真っ黒になるため残す
+    if (!ctx.vrmInstance) obj.geometry?.deleteAttribute('color');
     obj.material = Array.isArray(obj.material)
       ? obj.material.map((m) => convertAvatarMaterial(obj, m, ctx))
       : convertAvatarMaterial(obj, obj.material, ctx);
