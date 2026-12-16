@@ -155,6 +155,7 @@ function annotateSharedSprings(vrm, model, map) {
       bone,
       child: idFor(joint.child),
       center: idFor(joint.center),
+      hair: idFor(joint.center?.userData.springHead),
       groups,
       hitRadius,
       stiffness,

@@ -236,7 +236,8 @@ function createAvatarMaterial(oldMat, tex, matInfo, renderMode) {
     alphaToCoverage: renderMode === 'cutout',
     transparent: renderMode === 'transparent',
     opacity: renderMode === 'transparent' ? (matInfo?.opacity ?? 1) : 1,
-    depthWrite: renderMode !== 'transparent'
+    // 髪や服には、半透明でも奥行きを書き込む材質が多い。書き込まないと、奥にある面が手前に透けて見える
+    depthWrite: renderMode !== 'transparent' || matInfo?.zWrite === 1
   });
   mat.name = oldMat.name;
   return mat;
@@ -494,29 +495,4 @@ export function recordHipHeight(bones) {
   } else {
     bones.hipY = AVATAR_HEIGHT * 0.5;
   }
-}
-
-// 頭の下にある髪の揺れものの基準を頭にする
-export function centerVrmHairSprings(vrm) {
-  const manager = vrm?.springBoneManager;
-  const head = vrm?.humanoid?.getRawBoneNode('head');
-  if (!manager || !head) return;
-
-  const hairName = /hair|bangs?|fringe|髪/i;
-  const updated = [];
-  for (const joint of manager.joints) {
-    if (joint.center) continue;
-    let bone = joint.bone;
-    let isHair = false;
-    for (; bone && bone !== head; bone = bone.parent) {
-      if (hairName.test(bone.name)) isHair = true;
-    }
-    if (bone === head && isHair) {
-      // 基準が未指定の髪は頭を基準にして、移動の慣性で顔に向かって流れ込むのを抑える
-      joint.center = head;
-      updated.push(joint.bone.name);
-    }
-  }
-  if (updated.length) manager.reset();
-  debugLog('hairSpringCenter', { updated });
 }

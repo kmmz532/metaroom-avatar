@@ -28,3 +28,20 @@ test('VRM 以外は材質を置き換えるため、頂点カラーを消す', (
   assert.equal(mesh.material.vertexColors, false);
   assert.equal(mesh.geometry.attributes.color, undefined);
 });
+
+test('半透明の材質は、.mat で指定されていれば奥行きを書き込む', () => {
+  const convert = (zWrite) => {
+    const material = new THREE.MeshPhongMaterial({ name: 'Hair' });
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material);
+    prepareAvatarMeshes(new THREE.Group().add(mesh), {
+      imageEntries: [],
+      unityMatTexGuidMap: new Map([['hair', { guid: 'a', renderMode: 'transparent', zWrite }]]),
+      texturePool: [],
+      clothTargets: []
+    });
+    return mesh.material;
+  };
+  assert.equal(convert(1).transparent, true);
+  assert.equal(convert(1).depthWrite, true);
+  assert.equal(convert(0).depthWrite, false);
+});

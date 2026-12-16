@@ -9,6 +9,7 @@ import {
   VRMSpringBoneColliderShapeSphere,
   VRMSpringBoneColliderShapeCapsule
 } from '@pixiv/three-vrm';
+import { stabilizeSprings } from './avatar-springs.js';
 
 const finite = (x, min, max, fallback) => (Number.isFinite(x) ? Math.max(min, Math.min(max, x)) : fallback);
 const vector = (v, n, max) =>
@@ -106,6 +107,7 @@ export function createSharedSprings(root) {
     return collider;
   });
   const manager = new VRMSpringBoneManager(),
+    heads = new Map(),
     used = new Set();
   for (const j of data.joints) {
     if (!j) continue;
@@ -144,11 +146,14 @@ export function createSharedSprings(root) {
       },
       groups
     );
+    const head = nodes.get(j.hair);
     if (center) joint.center = center;
+    else if (head && head !== bone) heads.set(joint, head);
     manager.addJoint(joint);
     used.add(bone);
   }
   root.updateMatrixWorld(true);
   manager.setInitState();
+  stabilizeSprings(manager, root, heads);
   return manager;
 }
