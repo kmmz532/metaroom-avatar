@@ -1,5 +1,10 @@
 import { exportGeometry } from './avatar-joints.js';
-import { registerMToonExporter, captureMaterialState, restoreSharedMaterialState } from './avatar-material.js';
+import {
+  captureMaterialState,
+  findHiddenOutlines,
+  registerMToonExporter,
+  restoreSharedMaterialState
+} from './avatar-material.js';
 import { MToonMaterialLoaderPlugin } from '@pixiv/three-vrm';
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
@@ -87,6 +92,7 @@ export async function encodeAvatar(root, quality = 'original', onProgress = () =
       });
     }
     const geometries = new Map();
+    const hiddenOutlines = findHiddenOutlines(model);
     model.traverse((o) => {
       if (!o.isMesh) return;
       if (!geometries.has(o.geometry)) geometries.set(o.geometry, exportGeometry(o.geometry));
@@ -177,7 +183,7 @@ export async function encodeAvatar(root, quality = 'original', onProgress = () =
           delete copy.userData.sharedClothImages;
         }
       }
-      const bytes = await registerMToonExporter(new GLTFExporter(), sourceMaterials, renderOrders).parseAsync(model, {
+      const bytes = await registerMToonExporter(new GLTFExporter(), sourceMaterials, renderOrders, hiddenOutlines).parseAsync(model, {
         binary: true,
         onlyVisible: true,
         maxTextureSize

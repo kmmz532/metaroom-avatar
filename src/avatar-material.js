@@ -23,7 +23,19 @@ const textures = [
   'uvAnimationMaskTexture'
 ];
 const extensionName = 'VRMC_materials_mtoon';
-export function registerMToonExporter(exporter, sourceMaterials, renderOrders) {
+// 輪郭線を隠している素材。書き出すと輪郭線は読み込み側で作り直されるため、隠していることを別に伝える
+export function findHiddenOutlines(root) {
+  const hidden = new Set();
+  root.traverse(({ material }) => {
+    if (!Array.isArray(material)) return;
+    const outline = material.find((m) => m?.isOutline);
+    const surface = material.find((m) => m && !m.isOutline);
+    if (surface && outline?.visible === false) hidden.add(surface);
+  });
+  return hidden;
+}
+
+export function registerMToonExporter(exporter, sourceMaterials, renderOrders, hiddenOutlines = new Set()) {
   exporter.register((writer) => ({
     writeMaterial(material, definition) {
       const source = sourceMaterials.get(material);
@@ -41,7 +53,7 @@ export function registerMToonExporter(exporter, sourceMaterials, renderOrders) {
             )
           )
         ),
-        outlineWidthMode: source.outlineWidthMode || 'none'
+        outlineWidthMode: hiddenOutlines.has(source) ? 'none' : source.outlineWidthMode || 'none'
       };
       for (const key of numeric) if (Number.isFinite(source[key])) extension[key] = source[key];
       for (const key of colors) if (source[key]?.isColor) extension[key] = source[key].toArray();
