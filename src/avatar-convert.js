@@ -1,6 +1,7 @@
 // 読み込んだモデルを、アバターとして表示できる形に整える。
 // 材質の置き換え、眉の重ね描き、表示を切り替えられるパーツの収集、大きさの正規化を行う
 import * as THREE from 'three';
+import { measureAvatar } from './avatar-bounds.js';
 import { avatarContext } from './avatar-context.js';
 import { NON_ALBEDO_TEX_RE, findMatInfo, findMatInfoLoose, nameTokens, texStem } from './avatar-material-match.js';
 import { buildSymmetricBrowGeometry } from './avatar-mesh.js';
@@ -469,14 +470,14 @@ export function collectAvatarParts(model, saved = null) {
 export const AVATAR_HEIGHT = 1.56;
 export function normalizeAvatarSize(wrapper, model) {
   wrapper.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(wrapper);
+  const box = measureAvatar(wrapper);
   if (box.isEmpty()) return;
   const size = new THREE.Vector3();
   box.getSize(size);
   model.scale.multiplyScalar(AVATAR_HEIGHT / Math.max(size.y, 0.01));
   wrapper.updateMatrixWorld(true);
 
-  const box2 = new THREE.Box3().setFromObject(wrapper);
+  const box2 = measureAvatar(wrapper);
   const center = new THREE.Vector3();
   box2.getCenter(center);
   model.position.x -= center.x;

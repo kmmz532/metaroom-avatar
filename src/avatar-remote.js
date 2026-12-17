@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { setupNaturalPoseAndBones } from './avatar-bones.js';
+import { measureAvatar } from './avatar-bounds.js';
 import { createSharedVrmRig, readSharedPoseRig } from './avatar-rig.js';
 
 // 共有された衣装テクスチャは data URL だけを受け付ける（外部への読み込みをさせない）
@@ -34,7 +35,7 @@ export function prepareRemoteAvatar(ref, { createController } = {}) {
     for (const m of [].concat(o.material || []))
       if (m.isMToonMaterial && typeof m.update === 'function') ref.animatedMaterials.add(m);
   });
-  ref.height = Math.max(0.1, new THREE.Box3().setFromObject(ref.root).getSize(new THREE.Vector3()).y);
+  ref.height = Math.max(0.1, measureAvatar(ref.root).getSize(new THREE.Vector3()).y);
   // 着せ替えパーツ（共有時に番号を付けた物）。表示状態は相手の状態に合わせて切り替える
   ref.partNodes = new Map();
   ref.root.traverse((o) => {
