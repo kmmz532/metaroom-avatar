@@ -50,3 +50,11 @@ test('closed-eye expressions suppress blinking',()=>{
   controller.update(10,{expression:'wink',face:{blink:1},blink:false});
   assert.ok(mesh.morphTargetInfluences[0]<1e-6);
 });
+test('blinks are suppressed while customized eye parts are lowered',()=>{
+  const mesh={uuid:'eyes',morphTargetInfluences:[0,0]};
+  const controller=createExpressionController(new Map(['blink','eyeSmile'].map((id,index)=>[id,[{mesh,index,base:0}]])));
+  let max=0;
+  for(let ms=0;ms<30000;ms+=17){controller.update(.017,{expression:'custom',face:{eyeSmile:1},blinkClock:[1,ms]});max=Math.max(max,mesh.morphTargetInfluences[0]);}
+  assert.ok(max<1e-6);
+  assert.ok(mesh.morphTargetInfluences[1]>.99);
+});

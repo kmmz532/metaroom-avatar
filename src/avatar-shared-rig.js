@@ -1,4 +1,4 @@
-import { EXPRESSION_PRESETS, expressionTargets } from './avatar-expression-state.js';
+import { EXPRESSION_PARTS, EXPRESSION_PRESETS, expressionTargets } from './avatar-expression-state.js';
 
 // Portable VRM semantics: annotate raw render bones and morph bindings, not runtime objects.
 // Capture model-local transforms before any frame animation or spring simulation.
@@ -77,7 +77,7 @@ export function annotateSharedVrm(source, target, avatar) {
   }
   if (!model) return;
   const definitions = [];
-  for (const p of EXPRESSION_PRESETS) {
+  for (const p of [...EXPRESSION_PRESETS, ...EXPRESSION_PARTS]) {
     const expression = currentVrm.expressionManager?.getExpression(p.vrm);
     if (!expression) continue;
     definitions.push({

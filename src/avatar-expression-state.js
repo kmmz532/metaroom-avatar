@@ -29,6 +29,19 @@ export const EXPRESSION_PRESETS = [
   },
   { id: 'jito', label: 'ジト目', vrm: 'relaxed', pattern: /じと|ジト|jito|半目/i }
 ];
+// 表情のカスタマイズで個別に調節する部分（VRM のみ）。presets にないものは、標準アバターが持つ独自の Expression である
+export const EXPRESSION_PARTS = [
+  { id: 'winkRight', vrm: 'blinkRight', group: 'eyes' },
+  ...['eyeSmile', 'eyeAngry', 'eyeJito', 'eyeWide'].map((id) => ({ id, vrm: id, group: 'eyes' })),
+  ...['browUp', 'browDown', 'browSad', 'browAngry'].map((id) => ({ id, vrm: id, group: 'brows' })),
+  { id: 'mouthI', vrm: 'ih', group: 'mouth' },
+  { id: 'mouthU', vrm: 'ou', group: 'mouth' },
+  { id: 'mouthE', vrm: 'ee', group: 'mouth' },
+  { id: 'mouthO', vrm: 'oh', group: 'mouth' },
+  ...['mouthSmile', 'mouthGrin', 'mouthFrown', 'cheekPuff'].map((id) => ({ id, vrm: id, group: 'mouth' }))
+];
+const PRESET_GROUPS = { wink: 'eyes', mouthOpen: 'mouth' };
+export const CUSTOM_EXPRESSION = 'custom';
 const SIDED_MORPH = /([_.\s-](l|r|left|right)$)|左|右/i;
 export let autoBlinkEnabled = true;
 export function setAutoBlinkEnabled(value) {
@@ -54,6 +67,7 @@ export let expressionTargets = new Map();
 let expressionVrm = null;
 let activeExpression = null;
 const faceTrackingWeights = new Map();
+let customWeights = {};
 
 export function collectExpressions(root, vrmInstance, fileName = '') {
   expressionTargets = new Map();
@@ -62,7 +76,7 @@ export function collectExpressions(root, vrmInstance, fileName = '') {
   expressionVrm = vrmInstance;
   if (!root) return;
   if (vrmInstance && vrmInstance.expressionManager) {
-    EXPRESSION_PRESETS.forEach((p) => {
+    [...EXPRESSION_PRESETS, ...EXPRESSION_PARTS].forEach((p) => {
       if (vrmInstance.expressionManager.getExpression(p.vrm)) expressionTargets.set(p.id, p.vrm);
     });
   } else {
@@ -87,6 +101,38 @@ export function collectExpressions(root, vrmInstance, fileName = '') {
 // このアバターで使える表情（メニューに並べる）
 export function availableExpressions() {
   return EXPRESSION_PRESETS.filter((p) => expressionTargets.has(p.id)).map(({ id, label }) => ({ id, label }));
+}
+// スライダーで調節できる部分 [{ id, group }]。group は eyes・brows・mouth、全体の表情は whole。
+// 目と口を個別に動かせるアバターでは、全体の表情を含めない
+export function adjustableExpressions() {
+  const available = [...EXPRESSION_PRESETS, ...EXPRESSION_PARTS]
+    .filter((p) => expressionTargets.has(p.id))
+    .map(({ id, group }) => ({ id, group: group ?? PRESET_GROUPS[id] ?? 'whole' }));
+  return expressionTargets.has('eyeSmile') ? available.filter(({ group }) => group !== 'whole') : available;
+}
+// カスタマイズした表情の重み { id: 0〜1 }
+export function getCustomExpression() {
+  return { ...customWeights };
+}
+export function setCustomExpression(weights) {
+  customWeights = Object.fromEntries(
+    Object.entries(weights ?? {})
+      .filter(([, w]) => Number.isFinite(w) && w > 0)
+      .map(([id, w]) => [id, Math.min(1, w)])
+  );
+}
+// 同じ部位の重みの合計を1以下に抑える（重ねすぎて、まぶたや口が崩れるのを防ぐ）。左右のウィンクは別の目のため、大きい方だけを数える
+export function limitExpressionWeights(weights) {
+  const groupOf = new Map([...EXPRESSION_PARTS.map((p) => [p.id, p.group]), ...Object.entries(PRESET_GROUPS)]);
+  const total = {};
+  for (const [id, w] of Object.entries(weights)) {
+    const group = groupOf.get(id);
+    if (group && id !== 'wink' && id !== 'winkRight') total[group] = (total[group] ?? 0) + w;
+  }
+  total.eyes = (total.eyes ?? 0) + Math.max(weights.wink ?? 0, weights.winkRight ?? 0);
+  return Object.fromEntries(
+    Object.entries(weights).map(([id, w]) => [id, w / Math.max(1, total[groupOf.get(id)] ?? 1)])
+  );
 }
 export function getActiveExpression() {
   return activeExpression;
@@ -115,7 +161,13 @@ export function getLocalExpressionBindings() {
   return { targets: expressionTargets, vrm: expressionVrm };
 }
 export function getLocalExpressionInput() {
-  return { expression: activeExpression, face: Object.fromEntries(faceTrackingWeights), blink: autoBlinkEnabled };
+  const face = Object.fromEntries(faceTrackingWeights);
+  if (activeExpression === CUSTOM_EXPRESSION) {
+    const available = Object.entries(customWeights).filter(([id]) => expressionTargets.has(id));
+    for (const [id, w] of Object.entries(limitExpressionWeights(Object.fromEntries(available))))
+      face[id] = Math.max(face[id] ?? 0, w);
+  }
+  return { expression: activeExpression, face, blink: autoBlinkEnabled };
 }
 
 export function collectMorphTargets(root, fileName = '') {
