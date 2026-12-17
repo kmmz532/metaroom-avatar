@@ -1,3 +1,4 @@
+import { exportGeometry } from './avatar-joints.js';
 import { registerMToonExporter, captureMaterialState, restoreSharedMaterialState } from './avatar-material.js';
 import { MToonMaterialLoaderPlugin } from '@pixiv/three-vrm';
 import * as THREE from 'three';
@@ -85,8 +86,11 @@ export async function encodeAvatar(root, quality = 'original', onProgress = () =
         node.userData.sharedPart = index;
       });
     }
+    const geometries = new Map();
     model.traverse((o) => {
       if (!o.isMesh) return;
+      if (!geometries.has(o.geometry)) geometries.set(o.geometry, exportGeometry(o.geometry));
+      o.geometry = geometries.get(o.geometry);
       o.castShadow = false;
       o.receiveShadow = false;
       o.userData.sharedMesh = true;
