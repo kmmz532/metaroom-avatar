@@ -38,7 +38,7 @@ export const EXPRESSION_PARTS = [
   { id: 'mouthU', vrm: 'ou', group: 'mouth' },
   { id: 'mouthE', vrm: 'ee', group: 'mouth' },
   { id: 'mouthO', vrm: 'oh', group: 'mouth' },
-  ...['mouthSmile', 'mouthGrin', 'mouthFrown', 'cheekPuff'].map((id) => ({ id, vrm: id, group: 'mouth' }))
+  ...['mouthSmile', 'mouthGrin', 'mouthFrown', 'mouthTriangle', 'cheekPuff'].map((id) => ({ id, vrm: id, group: 'mouth' }))
 ];
 const PRESET_GROUPS = { wink: 'eyes', mouthOpen: 'mouth' };
 export const CUSTOM_EXPRESSION = 'custom';
