@@ -49,9 +49,9 @@ const smoothstep = (x, min, max) => {
   const t = Math.max(0, Math.min(1, (x - min) / (max - min)));
   return t * t * (3 - 2 * t);
 };
-// 目を閉じる表情を選んでいる間に残す、まばたきの割合。
-// まばたきは両目を閉じるため、重ねると閉じた目がさらに動き、まぶたが崩れる
-const BLINK_DURING = { wink: 0, blink: 0, joy: 0, jito: 0.5 };
+// 目を細める・閉じる表情を選んでいる間に残す、まばたきの割合。
+// まばたきは両目を閉じるため、そのまま重ねると閉じすぎて、まぶたが崩れる
+const BLINK_DURING = { wink: 0, blink: 0, joy: 0, angry: 0, sad: 0.7, jito: 0.3 };
 export function createExpressionController(targets, vrm = null) {
   const manual = new Map(),
     tracked = new Map();

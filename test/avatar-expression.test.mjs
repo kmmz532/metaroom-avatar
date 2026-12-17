@@ -46,7 +46,7 @@ test('closed-eye expressions suppress blinking',()=>{
     return max;
   };
   assert.ok(peak('wink')<1e-6);
-  assert.ok(peak('sad')>.9);
+  assert.ok(Math.abs(peak('sad')-.7)<.05);
   controller.update(10,{expression:'wink',face:{blink:1},blink:false});
   assert.ok(mesh.morphTargetInfluences[0]<1e-6);
 });
