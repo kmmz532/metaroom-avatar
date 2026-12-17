@@ -36,3 +36,17 @@ test('clock sampling is bounded and reproducible for different seeds',()=>{
   assert.deepEqual(validateBlinkClock([0xffffffff,5000]),[0xffffffff,5000]);
   assert.equal(getLocalBlinkClock()[0],getLocalBlinkClock()[0]);
 });
+test('closed-eye expressions suppress blinking',()=>{
+  const mesh={uuid:'eyes',morphTargetInfluences:[0,0,0]};
+  const controller=createExpressionController(new Map(['blink','wink','sad'].map((id,index)=>[id,[{mesh,index,base:0}]])));
+  const peak=expression=>{
+    controller.update(10,{expression,blink:false});
+    let max=0;
+    for(let ms=0;ms<30000;ms+=17){controller.update(.017,{expression,blinkClock:[1,ms]});max=Math.max(max,mesh.morphTargetInfluences[0]);}
+    return max;
+  };
+  assert.ok(peak('wink')<1e-6);
+  assert.ok(peak('sad')>.9);
+  controller.update(10,{expression:'wink',face:{blink:1},blink:false});
+  assert.ok(mesh.morphTargetInfluences[0]<1e-6);
+});

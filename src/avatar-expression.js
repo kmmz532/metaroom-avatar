@@ -49,6 +49,9 @@ const smoothstep = (x, min, max) => {
   const t = Math.max(0, Math.min(1, (x - min) / (max - min)));
   return t * t * (3 - 2 * t);
 };
+// 目を閉じる表情を選んでいる間に残す、まばたきの割合。
+// まばたきは両目を閉じるため、重ねると閉じた目がさらに動き、まぶたが崩れる
+const BLINK_DURING = { wink: 0, blink: 0, joy: 0, jito: 0.5 };
 export function createExpressionController(targets, vrm = null) {
   const manual = new Map(),
     tracked = new Map();
@@ -57,12 +60,17 @@ export function createExpressionController(targets, vrm = null) {
       const automatic = blink && targets.has('blink') && blinkClock
         ? sampleAutoBlink(blinkClock[0], blinkClock[1]) : 0;
       const values = new Map();
+      let blinkRoom = 1;
+      targets.forEach((_, id) => {
+        const weight = damp(manual.get(id) || 0, id === expression ? 1 : 0, EXPRESSION_FADE, dt);
+        manual.set(id, weight);
+        blinkRoom = Math.min(blinkRoom, 1 - (1 - (BLINK_DURING[id] ?? 1)) * weight);
+      });
       targets.forEach((bindings, id) => {
-        const mw = damp(manual.get(id) || 0, id === expression ? 1 : 0, EXPRESSION_FADE, dt);
+        const mw = manual.get(id);
         const tw = damp(tracked.get(id) || 0, Object.hasOwn(face, id) ? face[id] : 0, id === 'blink' ? 35 : 12, dt);
-        manual.set(id, mw);
         tracked.set(id, tw);
-        const w = Math.max(mw, tw, id === 'blink' ? automatic : 0);
+        const w = id === 'blink' ? Math.max(mw, Math.max(tw, automatic) * blinkRoom) : Math.max(mw, tw);
         if (typeof bindings === 'string') {
           vrm?.expressionManager.setValue(bindings, w);
           return;
