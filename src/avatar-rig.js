@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { VRMHumanoid } from '@pixiv/three-vrm';
-import { setupNaturalPoseAndBones } from './avatar-bones.js';
+import { FINGER_KINDS, setupNaturalPoseAndBones } from './avatar-bones.js';
 
 const required = [
   'hips',
@@ -122,9 +122,7 @@ export function readSharedPoseRig(root) {
     return {
       bone,
       baseQuat: new THREE.Quaternion().fromArray(value.base).normalize(),
-      axis,
-      thumb: value.thumb === true,
-      index: value.index === true
+      axis
     };
   };
   const rig = {};
@@ -134,12 +132,15 @@ export function readSharedPoseRig(root) {
   rig.rightHand = bones.get(data.rightHand) || null;
   rig.leftPalm = direction(data.leftPalm);
   rig.rightPalm = direction(data.rightPalm);
-  rig.rightFingers = Array.isArray(data.rightFingers)
-    ? data.rightFingers
-        .slice(0, 128)
-        .map((v) => joint(v))
-        .filter(Boolean)
-    : [];
+  const fingers = (list) =>
+    (Array.isArray(list) ? list.slice(0, 128) : []).flatMap((value) => {
+      const entry = joint(value);
+      const spread = direction(value?.spread);
+      if (!entry || !spread || !FINGER_KINDS.includes(value.finger) || !Number.isInteger(value.segment)) return [];
+      return { ...entry, spread, finger: value.finger, segment: value.segment };
+    });
+  rig.leftFingers = fingers(data.leftFingers);
+  rig.rightFingers = fingers(data.rightFingers);
   rig.hipY = Number.isFinite(data.hipY) ? Math.max(0, Math.min(3, data.hipY)) : 0.8;
   // Avoid silently selecting another same-named head if metadata is incomplete.
   if (data.joints?.head && !rig.head) console.warn('Shared head bone missing from exported skin');

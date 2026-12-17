@@ -57,10 +57,14 @@ function boneKeyToPart(key, hasUpLeg) {
   return Object.keys(BONE_PARTS).find((part) => BONE_PARTS[part].includes(key)) || null;
 }
 // 指の種類（3ds Max Biped は Finger0 が親指、Finger1 が人差し指）
+export const FINGER_KINDS = ['thumb', 'index', 'middle', 'ring', 'little', 'other'];
 function fingerKind(name) {
   const n = name.toLowerCase();
   if (/thumb|親指|finger0/.test(n)) return 'thumb';
   if (/index|人差|人指|finger1/.test(n)) return 'index';
+  if (/middle|中指|finger2/.test(n)) return 'middle';
+  if (/ring|薬指|finger3/.test(n)) return 'ring';
+  if (/little|pinky|小指|finger4/.test(n)) return 'little';
   return 'other';
 }
 
@@ -163,7 +167,9 @@ export function setupNaturalPoseAndBones(root, vrm = null) {
   relaxArm(leftUpperArm, leftLowerArm);
   relaxArm(rightUpperArm, rightLowerArm);
   // 指の曲げ方は、腕を下ろした後の姿勢で求める（T ポーズのままでは手のひらの向きを推定できない）
-  const rightFingers = rightHand ? collectFingerBones(rightHand, [leftUpperLeg, rightUpperLeg]) : [];
+  const fingersOf = (hand) => (hand ? collectFingerBones(hand, [leftUpperLeg, rightUpperLeg]) : []);
+  const leftFingers = fingersOf(leftHand);
+  const rightFingers = fingersOf(rightHand);
 
   // 基準姿勢と、体の左右方向の軸を親ボーン空間へ変換したものを保存する。
   // ボーンのローカル軸はモデルごとに異なるため、ローカルX軸で回すと腕が横に振れる。
@@ -185,6 +191,7 @@ export function setupNaturalPoseAndBones(root, vrm = null) {
     leftLowerLeg: storeBase(leftLowerLeg),
     rightLowerLeg: storeBase(rightLowerLeg),
     spine: storeBase(spine),
+    leftFingers,
     rightFingers,
     neck: neck ? { bone: neck, baseQuat: neck.quaternion.clone() } : null,
     head: head && head !== neck ? { bone: head, baseQuat: head.quaternion.clone() } : null,
@@ -268,6 +275,11 @@ function collectFingerBones(hand, legBones) {
   const childPos = new THREE.Vector3();
   hand.updateWorldMatrix(true, true);
   const { palm, method } = palmNormal(hand, legBones);
+  // 小指から人差し指への向き。指を開く向きを決めるのに使う
+  const rootOf = (kind) => hand.children.find((b) => isJoint(b) && fingerKind(b.name) === kind);
+  const [index, little] = [rootOf('index'), rootOf('little')];
+  const across = new THREE.Vector3();
+  if (index && little) index.getWorldPosition(across).sub(little.getWorldPosition(childPos));
   hand.traverse((b) => {
     // 手に付いたアクセサリーのメッシュなどは除く（VRM の正規化ボーンは Object3D）
     if (b === hand || !isJoint(b)) return;
@@ -286,15 +298,24 @@ function collectFingerBones(hand, legBones) {
     const parentM = b.parent.matrixWorld;
     const axis = axisWorld.normalize().transformDirection(parentM.clone().invert());
     if (parentM.determinant() < 0) axis.negate();
+    const finger = fingerKind(b.name);
+    // 指を開く回転の軸。正の回転で中指から離れる向き（中指と親指は人差し指の側）に動く
+    const opens =
+      new THREE.Vector3().crossVectors(palm, dir).dot(across) * (finger === 'ring' || finger === 'little' ? -1 : 1);
+    const spread = palm.clone().transformDirection(parentM.clone().invert());
+    if (parentM.determinant() < 0 !== opens < 0) spread.negate();
+    let segment = 0;
+    for (let p = b.parent; p && p !== hand; p = p.parent) if (fingers.some((f) => f.bone === p)) segment++;
     fingers.push({
       bone: b,
       baseQuat: b.quaternion.clone(),
       axis,
-      thumb: fingerKind(b.name) === 'thumb',
-      index: fingerKind(b.name) === 'index'
+      spread,
+      finger,
+      segment
     });
   });
-  debugLog('rightFingers', { hand: hand.name, method, bones: fingers.map((f) => f.bone.name) });
-  if (fingers.length === 0) console.warn('右手の指のボーンが見つかりません', hand.name);
+  debugLog('fingers', { hand: hand.name, method, bones: fingers.map((f) => f.bone.name) });
+  if (fingers.length === 0) console.warn('指のボーンが見つかりません', hand.name);
   return fingers;
 }

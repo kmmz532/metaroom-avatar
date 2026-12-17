@@ -196,11 +196,14 @@ export function annotateSharedPoseRig(target, map, rig) {
     return {
       id,
       base: joint.baseQuat.toArray(),
-      axis: joint.axis?.toArray(),
-      thumb: joint.thumb === true,
-      index: joint.index === true
+      axis: joint.axis?.toArray()
     };
   };
+  const encodeFingers = (fingers) =>
+    (fingers || []).flatMap((f) => {
+      const joint = encodeJoint(f);
+      return joint ? { ...joint, finger: f.finger, segment: f.segment, spread: f.spread.toArray() } : [];
+    });
   const joints = {};
   for (const key of SHARED_POSE_JOINTS) if (rig[key]) joints[key] = encodeJoint(rig[key]);
   target.userData.sharedPoseRig = {
@@ -211,7 +214,8 @@ export function annotateSharedPoseRig(target, map, rig) {
     torsoPivot: idFor(rig.torsoPivot),
     leftPalm: rig.leftPalm?.toArray(),
     rightPalm: rig.rightPalm?.toArray(),
-    rightFingers: (rig.rightFingers || []).map(encodeJoint).filter(Boolean),
+    leftFingers: encodeFingers(rig.leftFingers),
+    rightFingers: encodeFingers(rig.rightFingers),
     hipY: rig.hipY
   };
 }
