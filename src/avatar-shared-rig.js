@@ -90,6 +90,7 @@ export function annotateSharedVrm(source, target, avatar) {
     });
     // three-vrm 3.1.5 stores its binds in _binds.
     for (const bind of expression.binds ?? expression._binds ?? []) {
+      if (bind.material && bind.type === 'color') shareFade(p.id, bind, map);
       if (!Number.isInteger(bind.index)) continue;
       for (const mesh of bind.primitives || []) {
         const node = map.get(mesh);
@@ -108,6 +109,14 @@ export function annotateSharedVrm(source, target, avatar) {
       node.userData.sharedMorphWeights = node.morphTargetInfluences.slice();
   model.userData.sharedVrmExpressions = definitions;
   annotateSharedSprings(currentVrm, model, map);
+}
+// 表情で材質の不透明度を変える指定（照れなど、普段は透明な部品）を、その材質を使うメッシュに書き込む
+function shareFade(id, { material, targetAlpha, _state }, map) {
+  const base = _state?.alpha?.initialValue ?? material.opacity;
+  if (!material.transparent || !Number.isFinite(targetAlpha) || targetAlpha === base) return;
+  for (const [original, node] of map)
+    if (original.isMesh && original.material === material)
+      (node.userData.sharedExpressionFades ??= []).push({ id, base, target: targetAlpha });
 }
 function annotateSharedSprings(vrm, model, map) {
   const manager = vrm.springBoneManager;

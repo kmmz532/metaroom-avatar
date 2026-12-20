@@ -172,6 +172,8 @@ export function restoreSharedMaterialState(root) {
       restoreMorphWeights(child, node.userData.sharedMorphWeights);
       if (Array.isArray(node.userData.sharedExpressions))
         child.userData.sharedExpressions = node.userData.sharedExpressions;
+      if (Array.isArray(node.userData.sharedExpressionFades))
+        child.userData.sharedExpressionFades = node.userData.sharedExpressionFades;
       if (node.userData.isBrowOverlay) child.userData.isBrowOverlay = true;
     }
   });

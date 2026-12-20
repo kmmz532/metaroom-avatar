@@ -60,7 +60,31 @@ export function createSharedExpressions(root) {
       count++;
     }
   });
+  root.traverse((mesh) => {
+    const fades = mesh.userData.sharedExpressionFades;
+    if (!mesh.isMesh || !Array.isArray(fades) || Array.isArray(mesh.material) || !mesh.material?.transparent) return;
+    const valid = fades.slice(0, 32).filter((f) => f && byId.has(f.id));
+    if (!valid.length) return;
+    // 同じモデルを使うほかの参加者と材質を共有していることがあるため、自分の分を持つ
+    const material = mesh.material.clone();
+    const base = finite(valid[0].base, 0, 1, 1);
+    material.opacity = base;
+    mesh.material = material;
+    for (const { id, target } of valid) byId.get(id).addBind(new SharedFadeBind(material, base, finite(target, 0, 1, 1)));
+  });
   return { targets, expressionManager };
+}
+
+class SharedFadeBind {
+  constructor(material, base, target) {
+    Object.assign(this, { material, base, target });
+  }
+  applyWeight(weight) {
+    this.material.opacity += (this.target - this.base) * weight;
+  }
+  clearAppliedWeight() {
+    this.material.opacity = this.base;
+  }
 }
 
 export function createSharedSprings(root) {
