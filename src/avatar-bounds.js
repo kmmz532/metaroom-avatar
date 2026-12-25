@@ -33,14 +33,24 @@ function computeSkinnedBox(mesh) {
   mesh.boundingBox = box;
 }
 
-// ボーンの変形を含めた、root の表示の範囲（世界座標）
+// ボーンの変形を含めた、root の表示の範囲（世界座標）。呼ぶたびに今の姿勢で測り直す
 export function measureAvatar(root) {
   root.updateWorldMatrix(true, false);
   root.updateMatrixWorld(true);
   root.traverse((mesh) => {
-    // モーフを当てているメッシュは、標準の計算（setFromObject の中で行う）に任せる
-    if (mesh.isSkinnedMesh && mesh.boundingBox === null && mesh.skeleton && !mesh.morphTargetInfluences?.some(Boolean))
+    if (!mesh.isSkinnedMesh || !mesh.skeleton) return;
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    if (!position || !skinIndex || !skinWeight) {
+      // 骨への割り当てがないメッシュは、three.js の計算も落ちるため、変形なしの範囲を使う
+      mesh.geometry.computeBoundingBox();
+      mesh.boundingBox = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld);
+    } else if (mesh.morphTargetInfluences?.some(Boolean)) {
+      // モーフを当てているメッシュは、標準の計算（setFromObject の中で行う）に任せる。
+      // 前の姿勢で計算した範囲が残っていると使い回されてしまうため、捨ててから任せる
+      mesh.boundingBox = null;
+    } else {
       computeSkinnedBox(mesh);
+    }
   });
   return new THREE.Box3().setFromObject(root);
 }
