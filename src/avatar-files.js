@@ -49,5 +49,7 @@ export async function extractAvatarFiles(files, { fflate, onProgress = () => {} 
       entries.push({ path: (f.webkitRelativePath || f.name).replace(/\\/g, '/'), name: f.name, guid: '', blob: f });
     }
   }
+  // 対象外のファイルで終わったり、ファイルがなかったりしても、進捗は完了（1）で終える
+  onProgress(1, '');
   return entries;
 }
