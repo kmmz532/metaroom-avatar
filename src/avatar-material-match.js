@@ -53,12 +53,17 @@ export function findMatInfo(map, name) {
 export function findMatInfoLoose(map, name) {
   const names = [...map.keys()];
   if (names.length === 0) return null;
-  let prefix = names[0];
+  // .mat 名は大文字を含むことがあるため、小文字にそろえて比べる。返り値の name は元の表記のまま返す
+  let prefix = names[0].toLowerCase();
   for (const n of names) {
-    while (prefix && !n.startsWith(prefix)) prefix = prefix.slice(0, -1);
+    const lower = n.toLowerCase();
+    while (prefix && !lower.startsWith(prefix)) prefix = prefix.slice(0, -1);
   }
-  const strip = (n) => (prefix && n.startsWith(prefix) ? n.slice(prefix.length) : n).replace(/[^a-z0-9]/g, '');
-  const target = strip(name.toLowerCase());
+  const strip = (n) => {
+    const lower = n.toLowerCase();
+    return (prefix && lower.startsWith(prefix) ? lower.slice(prefix.length) : lower).replace(/[^a-z0-9]/g, '');
+  };
+  const target = strip(name);
   const longestCommon = (a, b) => {
     let best = 0;
     for (let i = 0; i < a.length; i++) {
@@ -76,7 +81,7 @@ export function findMatInfoLoose(map, name) {
   for (const n of names) {
     let score = longestCommon(target, strip(n));
     if (score < 5) continue;
-    if (wantsFace && /(face|eye|brow)/.test(n)) score += 3;
+    if (wantsFace && /(face|eye|brow)/.test(n.toLowerCase())) score += 3;
     if (score > bestScore) {
       bestScore = score;
       best = { name: n, info: map.get(n) };
