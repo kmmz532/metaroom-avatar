@@ -131,3 +131,27 @@ test('shared hair springs match native springs under identical movement', () => 
     assert.ok(offset.distanceTo(native.offset()) < 1e-5, `frame ${i}`);
   }
 });
+
+test('髪の基準の行列は Proxy で包まず、包んだときと同じ動きになる', () => {
+  const fast = setup();
+  const wrapped = setup();
+  // center を設定し直すと、three-vrm が Proxy を作る
+  for (const joint of wrapped.manager.joints) {
+    const { center } = joint;
+    joint.center = null;
+    joint.center = center;
+  }
+  const inverseCache = ({ manager }) => [...manager.joints][0].center.userData.inverseCacheProxy;
+  assert.equal(inverseCache(fast).matrix, undefined);
+  assert.ok(inverseCache(wrapped).matrix);
+  for (const { scene, run, manager } of [fast, wrapped]) {
+    run(90, (dt) => {
+      scene.position.z += 2 * dt;
+      scene.rotation.y += dt;
+    });
+    scene.position.x += 5;
+    manager.reset();
+    run(30);
+  }
+  fast.bones.forEach((bone, i) => assert.deepEqual(bone.quaternion.toArray(), wrapped.bones[i].quaternion.toArray()));
+});

@@ -24,6 +24,10 @@ function createHairAnchor(head, speed) {
   const anchor = new THREE.Object3D();
   anchor.matrixAutoUpdate = false;
   anchor.userData.springHead = head;
+  // three-vrm は center の行列を Proxy で包んで変更を検出し、骨ごとに Proxy 越しに読むため遅い。
+  // この行列を変えるのは follow だけなので、逆行列をここで用意し、Proxy を作らせない
+  const inverse = new THREE.Matrix4();
+  anchor.userData.inverseCacheProxy = { inverse, revert() {} };
   const position = new THREE.Vector3();
   const rotation = new THREE.Quaternion();
   const scale = new THREE.Vector3();
@@ -50,6 +54,7 @@ function createHairAnchor(head, speed) {
     matrix.premultiply(step.makeRotationFromQuaternion(turn));
     matrix.premultiply(step.makeTranslation(position));
     anchor.matrixWorld.copy(matrix);
+    inverse.copy(matrix).invert();
     lastPosition.copy(position);
     lastRotation.copy(rotation);
   };
