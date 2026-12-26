@@ -39,6 +39,28 @@ async function variantDataUrl(url, maxSize) {
     bitmap.close();
   }
 }
+// 同じ骨を同じ基準の姿勢で使うメッシュに、1つの骨組みを共有させる。
+// SkeletonUtils.clone と GLB の書き出しは骨組みをメッシュごとに分けるため、そのままでは毎フレーム、メッシュの数だけ全部の骨を計算し直す
+export function shareSkeletons(root) {
+  const skeletons = [];
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh || !o.skeleton) return;
+    const { bones, boneInverses } = o.skeleton;
+    const same = skeletons.find(
+      (s) =>
+        s === o.skeleton ||
+        (s.bones.length === bones.length &&
+          s.bones.every((bone, i) => bone === bones[i]) &&
+          (s.boneInverses === boneInverses || s.boneInverses.every((inverse, i) => inverse.equals(boneInverses[i]))))
+    );
+    if (!same) skeletons.push(o.skeleton);
+    else if (same !== o.skeleton) {
+      o.skeleton.dispose();
+      o.skeleton = same;
+    }
+  });
+  return root;
+}
 // モデルを複製する。材質とジオメトリは元のモデルと共有する
 function cloneModel(source) {
   // Object3D.clone serializes userData, so omit runtime VRM references while cloning.
@@ -61,7 +83,7 @@ function cloneModel(source) {
     const node = nodes[index++];
     if (o.shape && !node.shape) node.shape = o.shape;
   });
-  return model;
+  return shareSkeletons(model);
 }
 // アバターを共有用の GLB に書き出す。表示中のアバターの情報は scene で渡す
 // scene: { annotate(source, target)（VRM の情報の書き込み）, partTargets()（着せ替えパーツ）, clothTargets()（衣装の切り替え候補） }
@@ -370,7 +392,7 @@ export class AvatarPool {
     }
     e.refs++;
     try {
-      const root = clone(await e.promise);
+      const root = shareSkeletons(clone(await e.promise));
       let released = false;
       return {
         root,
