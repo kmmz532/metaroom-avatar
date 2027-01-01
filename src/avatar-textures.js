@@ -61,15 +61,32 @@ function resizeInWorker(blob, options) {
     resizeWorker.onmessage = (e) => {
       const { id, bitmap, error } = e.data;
       const job = resizeJobs.get(id);
+      if (!job) {
+        bitmap?.close?.();
+        return;
+      }
       resizeJobs.delete(id);
       if (error) job.reject(new Error(error));
       else job.resolve(bitmap);
+    };
+    // Worker 自体が停止した場合も、待機中のテクスチャ生成を reject して
+    // 呼び出し側のフォールバック処理へ進める。次回の要求では Worker を再生成する。
+    resizeWorker.onerror = (event) => {
+      const error = new Error(event.message || 'Texture resize worker failed');
+      for (const job of resizeJobs.values()) job.reject(error);
+      resizeJobs.clear();
+      resizeWorker = null;
     };
   }
   return new Promise((resolve, reject) => {
     const id = ++resizeJobId;
     resizeJobs.set(id, { resolve, reject });
-    resizeWorker.postMessage({ id, blob, options });
+    try {
+      resizeWorker.postMessage({ id, blob, options });
+    } catch (error) {
+      resizeJobs.delete(id);
+      reject(error);
+    }
   });
 }
 
